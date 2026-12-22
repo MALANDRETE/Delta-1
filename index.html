@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>NQ Order Flow Bubbles · BTCUSDT · Registro V1.1</title>
+<style>
+:root{color-scheme:dark;--bg:#080d19;--panel:#111a2b;--line:#26334a;--muted:#91a0b8;--text:#eef4ff;--blue:#2496ff;--red:#ff5364;--green:#37d6a0}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#0b1222,#070b14);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+main{max-width:900px;margin:0 auto;padding:16px 0 30px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:13px}
+h1{font-size:19px;margin:0 0 4px}.sub{font-size:12px;color:var(--muted)}
+.pill{border:1px solid var(--line);border-radius:99px;padding:7px 10px;font-size:12px;white-space:nowrap}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#8792a5;margin-right:6px}
+.connected .dot{background:var(--green);box-shadow:0 0 9px var(--green)}.disconnected .dot{background:var(--red)}
+.panel,.metric,.pricebox{background:rgba(17,26,43,.95);border:1px solid var(--line);border-radius:15px}
+.pricebox{padding:14px;margin-bottom:10px}.price-label,.metric .label{font-size:11px;color:var(--muted)}
+.price{font-size:29px;font-weight:750;letter-spacing:-1px;margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.metric{padding:11px}.metric .value{font-size:17px;font-weight:700;margin-top:6px;overflow-wrap:anywhere}
+.buy{color:var(--blue)}.sell{color:var(--red)}.positive{color:var(--blue)}.negative{color:var(--red)}
+.panel{padding:12px;margin-bottom:10px}.panelhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+h2{font-size:14px;margin:0}.hint{font-size:11px;color:var(--muted)}
+.legend{display:flex;gap:13px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin:5px 0 9px}
+.legend b{font-weight:700}.swatch{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+canvas{display:block;width:100%;height:370px;background:#0b1424;border:1px solid #24334b;border-radius:10px;touch-action:pan-y}
+.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:12px;color:var(--muted)}
+select,.btn{border:1px solid var(--line);background:#1a2941;color:var(--text);border-radius:9px;padding:9px 10px;font-size:12px}
+.btn{font-weight:650}.actions{display:flex;gap:7px;flex-wrap:wrap}
+.tape{display:flex;flex-direction:column;max-height:260px;overflow:auto}
+.trade{display:grid;grid-template-columns:.8fr 1fr 1fr;gap:7px;padding:8px 1px;border-top:1px solid rgba(38,51,74,.7);font-variant-numeric:tabular-nums;font-size:11px}
+.trade:first-child{border-top:0}.trade span:last-child{text-align:right}
+.note{font-size:11px;line-height:1.5;color:var(--muted)}
+.mini-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.mini-metric{background:#0b1424;border:1px solid var(--line);border-radius:10px;padding:9px}
+.mini-metric .label{font-size:10px;color:var(--muted)}
+.mini-metric .value{font-size:14px;font-weight:750;margin-top:5px;overflow-wrap:anywhere}
+.recording{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.recording .btn.active{border-color:var(--green);color:var(--green)}
+.recording .btn:disabled{opacity:.4}
+footer{font-size:10px;color:var(--muted);line-height:1.5;padding:2px 3px}
+@media(min-width:620px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.pricebox{display:flex;align-items:center;justify-content:space-between}.price{font-size:32px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div><h1>NQ Order Flow Bubbles</h1><div class="sub">Motor experimental · BTCUSDT USDⓈ-M Perpetual</div></div>
+ <div id="status" class="pill disconnected"><span class="dot"></span><span id="statusText">Conectando…</span></div>
+</header>
+<section class="pricebox">
+ <div><div class="price-label">Último precio ejecutado · USDT</div><div class="price" id="price">—</div></div>
+ <div class="sub" id="lastTime">Esperando operaciones reales…</div>
+</section>
+<section class="grid">
+ <div class="metric"><div class="label">Compra agresora · BTC</div><div class="value buy" id="buyQty">0.000000</div></div>
+ <div class="metric"><div class="label">Venta agresora · BTC</div><div class="value sell" id="sellQty">0.000000</div></div>
+ <div class="metric"><div class="label">Delta neto · BTC</div><div class="value" id="delta">0.000000</div></div>
+ <div class="metric"><div class="label">Mensajes aggTrade</div><div class="value" id="groups">0</div></div>
+</section>
+<section class="panel">
+ <div class="panelhead"><h2>Flujo de los últimos 15 minutos</h2><span class="hint">Ventana móvil</span></div>
+ <div class="mini-grid">
+  <div class="mini-metric"><div class="label">COMPRAS · BTC</div><div class="value buy" id="buy15">0.000000</div></div>
+  <div class="mini-metric"><div class="label">VENTAS · BTC</div><div class="value sell" id="sell15">0.000000</div></div>
+  <div class="mini-metric"><div class="label">DELTA · BTC</div><div class="value" id="delta15">0.000000</div></div>
+ </div>
+ <div class="note" style="margin-top:8px">Estas cifras y el gráfico usan la misma ventana móvil de 15 minutos. Los totales superiores corresponden a toda la sesión abierta.</div>
+</section>
+<section class="panel">
+ <div class="panelhead"><h2>Registro de operaciones</h2><span class="hint" id="recordStatus">Grabación activa</span></div>
+ <div class="recording"><button class="btn active" id="recordToggle">Pausar grabación</button><button class="btn" id="exportCsv" disabled>Exportar CSV</button><span class="hint" id="recordCount">0 mensajes guardados</span></div>
+ <div class="note" style="margin-top:8px">Registra cada mensaje aggTrade mientras la grabación está activa. Exporta el CSV antes de cerrar o recargar: el historial permanece temporalmente en memoria. Límite: 100.000 mensajes por sesión.</div>
+</section>
+<section class="panel">
+ <div class="panelhead"><h2>Burbujas por precio y minuto</h2><span class="hint">Flujo en directo</span></div>
+ <div class="controls">
+  <label for="priceStep">Agrupar precio:</label>
+  <select id="priceStep"><option value="1">1 USDT</option><option value="5" selected>5 USDT</option><option value="10">10 USDT</option><option value="25">25 USDT</option></select>
+  <span>Ventana: últimos 15 minutos</span>
+ </div>
+ <div class="legend"><span><i class="swatch" style="background:#2496ff"></i><b class="buy">Compra agresora</b></span><span><i class="swatch" style="background:#ff5364"></i><b class="sell">Venta agresora</b></span><span>Radio = volumen BTC · cifra = BTC</span></div>
+ <canvas id="bubbleChart" aria-label="Gráfico de burbujas de volumen comprador y vendedor por precio y minuto"></canvas>
+ <div class="note" id="chartNote">Cada círculo agrega cantidad BTC ejecutada en un intervalo de 1 minuto y una banda de precio. Solo se dibujan niveles que recibieron operaciones.</div>
+</section>
+<section class="panel">
+ <div class="panelhead"><h2>Operaciones agregadas recientes</h2><span class="hint">Más recientes primero</span></div>
+ <div class="trade" style="color:var(--muted);border:0;padding-top:0"><span>AGRESOR</span><span>PRECIO (USDT)</span><span>CANTIDAD (BTC)</span></div>
+ <div class="tape" id="tape"><div class="note">Esperando datos del mercado…</div></div>
+</section>
+<section class="panel">
+ <div class="panelhead"><h2>Conexión</h2><div class="actions"><button class="btn" id="connect">Conectar</button><button class="btn" id="reset">Reiniciar</button></div></div>
+ <div class="note" id="connectionNote">Conexión pública; no requiere cuenta ni claves API. No se envían órdenes.</div>
+</section>
+<footer>
+Fuente: Binance USDⓈ-M Futures WebSocket, canal btcusdt@aggTrade. Azul = comprador agresor (m=false); rojo = vendedor agresor (m=true). Un mensaje aggTrade puede agrupar varias ejecuciones del mismo taker; no equivale necesariamente a una orden individual. El gráfico y la ventana móvil empiezan a acumular al abrir esta página; no reconstruyen el historial anterior. El CSV registra los mensajes recibidos mientras la grabación está activa. Los datos son de BTCUSDT en Binance, no del futuro NQ del CME.
+</footer>
+</main>
+<script>
+(() => {
+ const URL="wss://fstream.binance.com/market/ws/btcusdt@aggTrade";
+ const $=id=>document.getElementById(id);
+ const canvas=$("bubbleChart"),ctx=canvas.getContext("2d");
+ let ws=null,retry=null,retryDelay=1500,manualClose=false;
+ let buy=0,sell=0,groups=0,lastPrice=0;
+ const levels=new Map(),recent=[],windowTrades=[],rawTrades=[];
+ let recording=true;
+ const MAX_RAW_TRADES=100000;
+ const fmt=(n,d=6)=>Number(n).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+ const minuteMs=60000;
+ function setStatus(state,text){$("status").className="pill "+state;$("statusText").textContent=text;}
+ function renderTotals(){
+  const d=buy-sell;
+  $("buyQty").textContent=fmt(buy);$("sellQty").textContent=fmt(sell);
+  $("delta").textContent=(d>0?"+":"")+fmt(d);
+  $("delta").className="value "+(d>0?"positive":d<0?"negative":"");
+  $("groups").textContent=groups.toLocaleString("en-US");
+  renderWindowStats();
+ }
+ function renderWindowStats(){
+  const cutoff=Date.now()-15*minuteMs;
+  while(windowTrades.length&&windowTrades[0].time<cutoff)windowTrades.shift();
+  let wb=0,ws=0;
+  for(const tr of windowTrades){if(tr.side==="BUY")wb+=tr.qty;else ws+=tr.qty;}
+  const wd=wb-ws;
+  $("buy15").textContent=fmt(wb);$("sell15").textContent=fmt(ws);
+  $("delta15").textContent=(wd>0?"+":"")+fmt(wd);
+  $("delta15").className="value "+(wd>0?"positive":wd<0?"negative":"");
+  $("recordCount").textContent=rawTrades.length.toLocaleString("en-US")+" mensajes guardados";
+  $("recordStatus").textContent=recording?"Grabación activa":"Grabación pausada";
+  $("recordToggle").textContent=recording?"Pausar grabación":"Reanudar grabación";
+  $("recordToggle").classList.toggle("active",recording);
+  $("exportCsv").disabled=rawTrades.length===0;
+ }
+ function addTrade(x){
+  const p=Number(x.p),q=Number(x.q),t=Number(x.T),isBuy=!x.m;
+  if(!Number.isFinite(p)||!Number.isFinite(q)||!Number.isFinite(t))return;
+  if(isBuy)buy+=q;else sell+=q;
+  groups++;lastPrice=p;
+  const trade={time:t,id:x.a??"",firstId:x.f??"",lastId:x.l??"",price:p,qty:q,side:isBuy?"BUY":"SELL",buyerIsMaker:!!x.m};
+  windowTrades.push(trade);
+  const cutoff=Date.now()-15*minuteMs;
+  while(windowTrades.length&&windowTrades[0].time<cutoff)windowTrades.shift();
+  if(recording&&rawTrades.length<MAX_RAW_TRADES)rawTrades.push(trade);
+  if(recording&&rawTrades.length>=MAX_RAW_TRADES){recording=false;$("connectionNote").textContent="Límite de 100.000 mensajes alcanzado. Exporta el CSV para conservar la muestra.";}
+  $("price").textContent=p.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+  $("lastTime").textContent="Última operación: "+new Date(t).toLocaleTimeString();
+  renderTotals();
+  const step=Number($("priceStep").value);
+  const bucketPrice=Math.floor(p/step)*step;
+  const bucketTime=Math.floor(t/minuteMs)*minuteMs;
+  const key=bucketTime+"|"+bucketPrice;
+  if(!levels.has(key))levels.set(key,{time:bucketTime,price:bucketPrice,buy:0,sell:0});
+  const v=levels.get(key);if(isBuy)v.buy+=q;else v.sell+=q;
+  recent.unshift({side:isBuy?"COMPRA":"VENTA",price:p,qty:q});
+  if(recent.length>25)recent.pop();
+  renderTape();draw();
+ }
+ function renderTape(){
+  $("tape").replaceChildren();
+  recent.forEach(tr=>{
+   const row=document.createElement("div");row.className="trade";
+   const s=document.createElement("strong");s.textContent=tr.side;s.className=tr.side==="COMPRA"?"buy":"sell";
+   const p=document.createElement("span");p.textContent=tr.price.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+   const q=document.createElement("span");q.textContent=fmt(tr.qty);
+   row.append(s,p,q);$("tape").append(row);
+  });
+ }
+ function resizeCanvas(){
+  const rect=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
+  canvas.width=Math.max(1,Math.floor(rect.width*dpr));canvas.height=Math.max(1,Math.floor(rect.height*dpr));
+  ctx.setTransform(dpr,0,0,dpr,0,0);draw();
+ }
+ function draw(){
+  const rect=canvas.getBoundingClientRect(),w=rect.width,h=rect.height;
+  if(!w||!h)return;
+  ctx.clearRect(0,0,w,h);ctx.fillStyle="#0b1424";ctx.fillRect(0,0,w,h);
+  const left=62,right=10,top=12,bottom=28,plotW=w-left-right,plotH=h-top-bottom;
+  const now=Date.now(),start=Math.floor(now/minuteMs)*minuteMs-14*minuteMs;
+  const step=Number($("priceStep").value);
+  const visible=[...levels.values()].filter(v=>v.time>=start&&v.time<=now+minuteMs);
+  let minP=lastPrice?Math.floor((lastPrice-35)/step)*step:0;
+  let maxP=lastPrice?Math.ceil((lastPrice+35)/step)*step:step*10;
+  if(visible.length){
+   minP=Math.min(minP,...visible.map(v=>v.price));maxP=Math.max(maxP,...visible.map(v=>v.price+step));
+   const pad=Math.max(step*2,(maxP-minP)*.08);minP-=pad;maxP+=pad;
+  }
+  if(maxP===minP)maxP=minP+step;
+  const y=p=>top+(maxP-p)/(maxP-minP)*plotH;
+  const x=t=>left+(t-start)/(15*minuteMs)*plotW;
+  ctx.font="10px -apple-system, sans-serif";ctx.textAlign="right";ctx.textBaseline="middle";
+  for(let i=0;i<=5;i++){
+   const p=minP+(maxP-minP)*i/5,yy=y(p);
+   ctx.strokeStyle="rgba(145,160,184,.14)";ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(w-right,yy);ctx.stroke();
+   ctx.fillStyle="#91a0b8";ctx.fillText(p.toLocaleString("en-US",{maximumFractionDigits:1}),left-7,yy);
+  }
+  ctx.textAlign="center";ctx.textBaseline="top";
+  for(let i=0;i<5;i++){
+   const t=start+i*3*minuteMs,xx=x(t);
+   ctx.strokeStyle="rgba(145,160,184,.10)";ctx.beginPath();ctx.moveTo(xx,top);ctx.lineTo(xx,h-bottom);ctx.stroke();
+   ctx.fillStyle="#91a0b8";ctx.fillText(new Date(t).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),xx,h-bottom+7);
+  }
+  const vals=visible.flatMap(v=>[v.buy,v.sell]).filter(v=>v>0),maxV=Math.max(0,...vals);
+  visible.forEach(v=>{
+   const xx=x(v.time+minuteMs/2),yy=y(v.price+step/2);
+   const offset= Math.min(11,plotW/50);
+   [["buy",v.buy,-offset],["sell",v.sell,offset]].forEach(([side,vol,dx])=>{
+    if(!vol)return;
+    const r= Math.min(27,Math.max(5,5+Math.sqrt(vol/Math.max(maxV,.000001))*21));
+    ctx.globalAlpha=.78;ctx.fillStyle=side==="buy"?"#2496ff":"#ff5364";
+    ctx.beginPath();ctx.arc(xx+dx,yy,r,0,Math.PI*2);ctx.fill();
+    ctx.globalAlpha=1;ctx.strokeStyle=side==="buy"?"#8acbff":"#ffadb6";ctx.lineWidth=1;ctx.stroke();
+    if(r>=10){ctx.fillStyle="#fff";ctx.font="bold 9px -apple-system,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(vol>=1?vol.toFixed(1):vol.toFixed(3),xx+dx,yy);}
+   });
+  });
+  if(!visible.length){
+   ctx.fillStyle="#91a0b8";ctx.textAlign="center";ctx.font="12px -apple-system,sans-serif";
+   ctx.fillText("Esperando operaciones para formar las burbujas…",left+plotW/2,top+plotH/2);
+  }
+  $("chartNote").textContent=visible.length+" combinaciones precio/minuto visibles · bandas de "+step+" USDT · ventana móvil de 15 minutos.";
+ }
+ function connect(){
+  manualClose=false;
+  if(ws&&(ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING))return;
+  clearTimeout(retry);setStatus("disconnected","Conectando…");
+  $("connectionNote").textContent="Abriendo WebSocket público de Binance Futures…";
+  try{ws=new WebSocket(URL);}catch(e){scheduleRetry();return;}
+  ws.onopen=()=>{retryDelay=1500;setStatus("connected","En directo");$("connectionNote").textContent="Conectado. Acumulando operaciones reales desde este momento.";};
+  ws.onmessage=ev=>{try{const d=JSON.parse(ev.data);if(d.e==="aggTrade")addTrade(d);}catch(e){}};
+  ws.onerror=()=>setStatus("disconnected","Error de conexión");
+  ws.onclose=()=>{setStatus("disconnected","Desconectado");if(!manualClose){$("connectionNote").textContent="Conexión interrumpida. Intentando reconectar…";scheduleRetry();}};
+ }
+ function scheduleRetry(){clearTimeout(retry);if(manualClose)return;retry=setTimeout(connect,retryDelay);retryDelay=Math.min(retryDelay*2,15000);}
+ $("connect").addEventListener("click",connect);
+ $("recordToggle").addEventListener("click",()=>{
+  if(!recording&&rawTrades.length>=MAX_RAW_TRADES){$("connectionNote").textContent="Límite alcanzado. Exporta el CSV y pulsa Reiniciar para iniciar una nueva muestra.";return;}
+  recording=!recording;renderWindowStats();
+ });
+ $("exportCsv").addEventListener("click",()=>{
+  if(!rawTrades.length)return;
+  const header=["event_time_utc","agg_trade_id","first_trade_id","last_trade_id","price_usdt","quantity_btc","quote_quantity_usdt","aggressor_side","buyer_is_market_maker"];
+  const rows=rawTrades.map(tr=>[new Date(tr.time).toISOString(),tr.id,tr.firstId,tr.lastId,tr.price,tr.qty,(tr.price*tr.qty).toFixed(8),tr.side,tr.buyerIsMaker]);
+  const csv=[header,...rows].map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;
+  a.download="BTCUSDT_aggTrades_"+new Date().toISOString().replace(/[:.]/g,"-")+".csv";
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+ });
+ $("reset").addEventListener("click",()=>{buy=0;sell=0;groups=0;lastPrice=0;levels.clear();recent.length=0;windowTrades.length=0;rawTrades.length=0;renderTotals();renderTape();$("price").textContent="—";$("lastTime").textContent="Esperando operaciones reales…";draw();});
+ $("priceStep").addEventListener("change",()=>{levels.clear();$("chartNote").textContent="El nuevo agrupamiento se aplicará a las operaciones que lleguen desde ahora. Para reconstruir datos anteriores, reinicia el módulo.";draw();});
+ window.addEventListener("resize",resizeCanvas);
+ setInterval(renderWindowStats,1000);
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&(!ws||ws.readyState===WebSocket.CLOSED))connect();});
+ resizeCanvas();connect();
+})();
+</script>
+</body>
+</html>
